@@ -71,7 +71,7 @@ npm run dev                   # http://localhost:3000
 
 Log in with the username you gave. `/api-docs` and `/developer-docs` are served from the same place.
 
-Expect around 640 MB of repositories, a 330 MB PostgreSQL download and a smaller one for the file server's storage engine the first time. Every slow step reports progress, so a quiet minute means something is wrong rather than working.
+Expect around 800 MB of repositories and a 330 MB PostgreSQL download the first time. Every slow step reports progress, so a quiet minute means something is wrong rather than working.
 
 `setup` is idempotent: it skips whatever is already done, so it is safe to re-run after fixing whatever stopped it.
 
@@ -99,7 +99,7 @@ Expect around 640 MB of repositories, a 330 MB PostgreSQL download and a smaller
 | `pull` | Fast-forward every clean repository. Skips any with uncommitted work. |
 | `doctor` | Check the workspace is sound. Run this if anything looks wrong. |
 | `db` | The database: `up`, `down`, `status`, `env`, `destroy`. |
-| `files` | The file server: `setup`, `up`, `down`, `status`, `check`, `service`. `marp files help` has the rest. |
+| `files` | The file server: `setup`, `up`, `down`, `status`, `check`, `service`, `marps`. `marp files help` has the rest. |
 
 Any command takes a single repository, named either as the registry calls it or as the directory is spelled — both are accepted because both are what you have in front of you:
 
@@ -185,11 +185,13 @@ Nothing forces you to use it. `marp-api` connects through five `DB_*` variables 
 
 ## The file server
 
-MARP makes a lot of large files: pictures cut from the video, map tiles, training datasets, models, raw files from the ROV. [`marp-file-server`](https://github.com/MarineAppliedResearch/marp-file-server) stores them on their own server, so the API's disk does not fill up with them. Dive video is not one of them; it stays on the video server.
+MARP makes a lot of large files: pictures cut from the video, map tiles, training datasets, models, raw files from the ROV. [`marp-file-server`](https://github.com/MarineAppliedResearch/marp-file-server) stores them on their own server, so the API's disk does not have to hold them. Dive video is not one of them; it stays on the video server.
 
 - **MARP decides, the file server keeps.** Files that cannot be made again are kept for good. Files that can be, such as map tiles and thumbnails, have a size limit set on MARP's admin page.
 - **Signing in to MARP is signing in to it.** There are no separate accounts.
-- **In development it runs beside the API.** In production it has a machine of its own. [deployment/README.md](deployment/README.md) says how.
+- **MARP has one of its own,** used until another is set up, and again if the last one is taken away.
+- **There can be several,** spread for more room or mirrored to share the work, and one can work for several MARPs. MARP's admin page has the settings.
+- **In development it runs beside the API.** In production it has a machine of its own, and joins MARP by itself. [deployment/README.md](deployment/README.md) says how.
 
 `marp setup` starts it. After restarting the computer:
 

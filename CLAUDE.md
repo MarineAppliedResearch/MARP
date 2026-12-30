@@ -259,22 +259,23 @@ repository's own `CLAUDE.md`.
 
 ### marp-file-server — `marp-file-server/`
 
-Stores MARP's large files on their own server: map tiles now, and the rest one kind at a time.
+Stores MARP's large files on their own server. MARP can use several, and one can work for several MARPs.
 Dive video stays on marp-video-server.
 
-- **Runtime:** Node 22+, no npm dependencies. The storage engine inside it is downloaded.
+- **Runtime:** Node 22+, no npm dependencies. Nothing is downloaded: its storage engine is in the repository.
 - **Config:** `.env` in the repo root, git-ignored. `marp files setup` writes it, and MARP's half.
 
 ```bash
 marp files setup                 # install and connect it; safe to run again
 marp files up                    # start it. `down` stops it, `status` says what it holds
+marp files marps                 # the MARPs it works for, and adding one
 cd marp-file-server
 npm test                         # quick, no engine
 npm run test:engine              # starts real servers on spare ports, half a minute
 ```
 
-It describes itself at `/api-docs` and `/developer-docs`. **MARP works without it**, keeping files
-on its own disk, and maps still draw while it is down. The key it shares with MARP is never
+It describes itself at `/api-docs` and `/developer-docs`. **MARP works without it**: marp-api runs
+the same program itself when no file server is in use. Maps still draw while one is down. The key it shares with MARP is never
 printed; `marp files check` says whether both sides have the same one.
 
 An agent's working copy of marp-api has no file server. A working copy of marp-file-server

@@ -135,7 +135,7 @@ components:
     default_branch: develop
     visibility: public
     role: Stores MARP's large files, controlled by the MARP API
-    runtime: Node 22+, SeaweedFS (downloaded by `marp files setup`)
+    runtime: Node 22+, SeaweedFS (in the repository)
     platforms: [linux, windows]
     status: active
     notes: >
