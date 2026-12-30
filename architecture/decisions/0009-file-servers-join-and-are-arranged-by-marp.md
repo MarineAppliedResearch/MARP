@@ -33,7 +33,8 @@ room, or to do more work. And there may be more than one MARP, in more than one 
   this computer only, and keeps its files in `storage/files`. So MARP works in one way whether
   or not there is a file server, and there is always somewhere to hand files back to. It hands
   over as soon as another is used, and stops. An administrator can also use it beside others.
-  Where the program cannot run, MARP keeps files in plain folders.
+  Where the program cannot run, MARP keeps files in plain folders. marp-api has a copy of the
+  whole program committed, so it needs nothing from anywhere else to run it.
 
 ## Considered and not chosen
 
@@ -45,8 +46,13 @@ room, or to do more work. And there may be more than one MARP, in more than one 
 - **Two MARPs sharing files.** Neither could delete anything without knowing what the other
   still uses.
 
+- **marp-api installing marp-file-server as a package.** It would come from GitHub on every
+  install, and MARP is not to depend on downloading parts of itself.
+
 ## Consequences
 
+- marp-api's copy of the program is refreshed by hand, with `scripts/update-file-server.js`. A
+  test there fails if the copy is edited.
 - With several servers in use, storing a spread file first asks each whether it has it.
 - While one is away, a spread file only it has cannot be fetched, and MARP says so. It is not
   reported as missing.

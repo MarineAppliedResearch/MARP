@@ -28,6 +28,9 @@ MARP's database.
   a solved problem. SeaweedFS was the quickest of those tried, and runs on Windows and Linux.
   Only the file server can reach it, and nothing outside it knows it is there, so it can be
   replaced.
+- **Whole in its own repository.** SeaweedFS is committed there, packed, for Windows and Linux.
+  Nothing is downloaded to set it up or to start it, so it does not depend on somebody else's
+  release still being there. A new version adds about 80 MB to the repository for good.
 - **Optional.** Without one, marp-api keeps files itself. While one is down, maps still draw.
 
 ## Considered and not chosen

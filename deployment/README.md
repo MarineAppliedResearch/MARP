@@ -86,7 +86,6 @@ Or from the admin page of the MARP it joined first, under **Settings**. Somebody
 
 ```bash
 cd marp-file-server && git pull
-npm run engine:install          # does nothing when the engine has not changed
 ```
 
 Then stop it, and the service starts the new version: `sudo systemctl restart marp-file-server` on Linux, `marp files down` on Windows, where it is back within a minute. While it is down, maps still draw.

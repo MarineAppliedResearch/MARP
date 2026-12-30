@@ -71,7 +71,7 @@ npm run dev                   # http://localhost:3000
 
 Log in with the username you gave. `/api-docs` and `/developer-docs` are served from the same place.
 
-Expect around 640 MB of repositories, a 330 MB PostgreSQL download and a smaller one for the file server's storage engine the first time. Every slow step reports progress, so a quiet minute means something is wrong rather than working.
+Expect around 800 MB of repositories and a 330 MB PostgreSQL download the first time. Every slow step reports progress, so a quiet minute means something is wrong rather than working.
 
 `setup` is idempotent: it skips whatever is already done, so it is safe to re-run after fixing whatever stopped it.
 

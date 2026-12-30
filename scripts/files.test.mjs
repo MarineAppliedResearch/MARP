@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(() => { console.log = log; rmSync(root, { recursive: true, force: true }); });
 
 const read = (path) => readFileSync(path, 'utf8');
-const run = (options) => setup(at, options, { install: false });
+const run = (options) => setup(at, options);
 
 test('it connects the two with one key, and says nothing of what it is', () => {
   assert.equal(run(), 0);
@@ -89,7 +89,6 @@ test('the check passes when unused, and fails when half set up', async () => {
   assert.equal(await check(at), 0);
   writeFileSync(at.apiEnv, 'MARP_FILES_URL=http://127.0.0.1:9\n');
   assert.equal(await check(at), 1);
-  mkdirSync(join(at.server, 'engine'));
   writeFileSync(at.apiEnv, 'MARP_FILES_URL=http://127.0.0.1:9\nMARP_FILES_KEY=a\n');
   writeFileSync(at.serverEnv, 'MARP_FILES_KEY=b\nMARP_FILES_PORT=9\n');
   assert.equal(await check(at), 1);

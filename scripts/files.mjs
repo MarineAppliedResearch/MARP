@@ -2,13 +2,13 @@
  * `marp files` -- the MARP File Server, for development and for a deployment.
  *
  * It holds MARP's large files so the API does not have to (marp-file-server). This connects
- * the two: the engine it runs on, the key they share, and the address each has for the other.
+ * the two: the key they share, and the address each has for the other.
  *
- *   marp files setup      install and connect it. Changes nothing already set
+ *   marp files setup      connect it. Changes nothing already set
  *   marp files up         start it, and wait until it answers
  *   marp files down       stop it. No files are touched
  *   marp files status     whether it is up, and what it holds
- *   marp files check      what `marp doctor` asks: is it installed, and do both sides agree?
+ *   marp files check      what `marp doctor` asks: is it set up, and do both sides agree?
  *   marp files service    install | status | remove -- start it with the computer
  *   marp files copy-tiles copy the map tiles MARP already has over to it
  *   marp files marps      the MARPs it works for. `marps add <address>` joins it to one more,
@@ -119,7 +119,7 @@ function present(at) {
 
 /* -------------------------------------------------------------------- setup */
 
-export function setup(at, options = {}, { install = true } = {}) {
+export function setup(at, options = {}) {
   if (!present(at)) return 1;
 
   const already = readText(at.serverEnv);
@@ -127,11 +127,6 @@ export function setup(at, options = {}, { install = true } = {}) {
   const api = existsSync(join(at.api, 'package.json')) && existsSync(at.apiEnv) ? readText(at.apiEnv) : null;
   const { key, made, problem } = chooseKey(readSetting(already, 'MARP_FILES_KEY'), api === null ? null : readSetting(api, 'MARP_FILES_KEY'));
   if (problem) { fail(problem); return 1; }
-
-  if (install) {
-    const { status } = spawnSync(process.execPath, ['scripts/install-engine.js'], { cwd: at.server, stdio: 'inherit' });
-    if (status !== 0) { fail('The storage engine could not be installed.'); return 1; }
-  }
 
   let text = already || readFileSync(join(at.server, '.env.example'), 'utf8');
   /* What was asked for is set. What was not is filled in only where there is nothing, so
@@ -283,7 +278,6 @@ export async function check(at) {
 
   let bad = 0;
   const wrong = (text) => { bad += 1; fail(text); };
-  if (!existsSync(join(at.server, 'engine'))) wrong('its storage engine is not installed. Run: marp files setup');
   if (Boolean(url) !== Boolean(apiKey)) wrong('MARP has only one of MARP_FILES_URL and MARP_FILES_KEY, so it is keeping files itself');
   if (now.key && apiKey) {
     if (now.key === apiKey) ok('MARP and the file server have the same key');

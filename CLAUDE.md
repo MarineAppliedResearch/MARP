@@ -262,7 +262,7 @@ repository's own `CLAUDE.md`.
 Stores MARP's large files on their own server. MARP can use several, and one can work for several MARPs.
 Dive video stays on marp-video-server.
 
-- **Runtime:** Node 22+, no npm dependencies. The storage engine inside it is downloaded.
+- **Runtime:** Node 22+, no npm dependencies. Nothing is downloaded: its storage engine is in the repository.
 - **Config:** `.env` in the repo root, git-ignored. `marp files setup` writes it, and MARP's half.
 
 ```bash
