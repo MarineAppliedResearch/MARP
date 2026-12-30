@@ -6,7 +6,7 @@ How MARP's services go onto real machines. The file server is the first one writ
 
 | Machine | What it runs | Needs |
 | --- | --- | --- |
-| MARP | `MARP_API` and PostgreSQL | |
+| MARP | `MARP_API` and PostgreSQL. With no file server set up, one of its own as well | |
 | Files | `marp-file-server` | Node 22 or later, Windows or Linux, and a large disk. A second disk for copies of the originals |
 | Video | `marp-jellyfin` | |
 | GPU workers | `marp-inference-worker` | An NVIDIA GPU |
@@ -80,7 +80,7 @@ Or from the admin page of the MARP it joined first, under **Settings**. Somebody
 
 ### Going back
 
-A MARP that has used a file server keeps its files there, so there has to be one. To go back to one, **Empty** the others.
+**Empty** the last file server, and its files go to MARP's own, which runs beside the API when there is no other. Make sure that machine has room for them first. Then **Remove** it.
 
 ### Updating it
 

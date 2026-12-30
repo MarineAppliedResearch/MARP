@@ -185,10 +185,11 @@ Nothing forces you to use it. `marp-api` connects through five `DB_*` variables 
 
 ## The file server
 
-MARP makes a lot of large files: pictures cut from the video, map tiles, training datasets, models, raw files from the ROV. [`marp-file-server`](https://github.com/MarineAppliedResearch/marp-file-server) stores them on their own server, so the API's disk does not fill up with them. Dive video is not one of them; it stays on the video server.
+MARP makes a lot of large files: pictures cut from the video, map tiles, training datasets, models, raw files from the ROV. [`marp-file-server`](https://github.com/MarineAppliedResearch/marp-file-server) stores them on their own server, so the API's disk does not have to hold them. Dive video is not one of them; it stays on the video server.
 
 - **MARP decides, the file server keeps.** Files that cannot be made again are kept for good. Files that can be, such as map tiles and thumbnails, have a size limit set on MARP's admin page.
 - **Signing in to MARP is signing in to it.** There are no separate accounts.
+- **MARP has one of its own,** used until another is set up, and again if the last one is taken away.
 - **There can be several,** spread for more room or mirrored to share the work, and one can work for several MARPs. MARP's admin page has the settings.
 - **In development it runs beside the API.** In production it has a machine of its own, and joins MARP by itself. [deployment/README.md](deployment/README.md) says how.
 

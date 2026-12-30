@@ -29,11 +29,19 @@ room, or to do more work. And there may be more than one MARP, in more than one 
 - **The key is sealed in the database** with a secret kept on the machine. A copy of the
   database loaded somewhere else cannot reach, or delete, the first one's files.
 
+- **MARP has one of its own.** With no other in use, marp-api runs the same program itself, for
+  this computer only, and keeps its files in `storage/files`. So MARP works in one way whether
+  or not there is a file server, and there is always somewhere to hand files back to. It hands
+  over as soon as another is used, and stops. An administrator can also use it beside others.
+  Where the program cannot run, MARP keeps files in plain folders.
+
 ## Considered and not chosen
 
 - **Letting SeaweedFS spread and copy files between machines.** Its parts would have to reach
   each other across the network, with their own security to run, and each file server would stop
   being whole in itself.
+- **Writing a second, simpler store into marp-api.** Limits, second copies and checks would
+  exist twice, and moving to a real file server would be a conversion and not a hand-over.
 - **Two MARPs sharing files.** Neither could delete anything without knowing what the other
   still uses.
 

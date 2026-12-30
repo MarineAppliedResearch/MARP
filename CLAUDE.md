@@ -274,8 +274,8 @@ npm test                         # quick, no engine
 npm run test:engine              # starts real servers on spare ports, half a minute
 ```
 
-It describes itself at `/api-docs` and `/developer-docs`. **MARP works without it**, keeping files
-on its own disk, and maps still draw while it is down. The key it shares with MARP is never
+It describes itself at `/api-docs` and `/developer-docs`. **MARP works without it**: marp-api runs
+the same program itself when no file server is in use. Maps still draw while one is down. The key it shares with MARP is never
 printed; `marp files check` says whether both sides have the same one.
 
 An agent's working copy of marp-api has no file server. A working copy of marp-file-server
