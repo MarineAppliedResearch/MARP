@@ -37,6 +37,14 @@ Options are `-Group` / `--group` (`all`, `components`, `related`) and `-Protocol
 - No component is still sitting under a former directory name.
 - The umbrella's working tree shows no component paths.
 
+- The file server is installed, and it and `marp-api` hold the same key.
+
+## files — the file server
+
+`marp files` is one Node script, `files.mjs`, called by both `marp.ps1` and `marp.sh`. `marp files help` lists its commands. `marp setup` and `marp doctor` use it, and so does a deployment: see `deployment/README.md`.
+
+It never prints the key MARP and the file server share, and never changes one that exists.
+
 ## Adding a component
 
 1. Add it to `services/repos.yml` with a `repository`, `directory`, `default_branch` and `visibility`.

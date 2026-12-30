@@ -421,8 +421,9 @@ how to open the issue, what the gates ask of them, and what to look for at each 
 ```
 services/repos.yml        the registry. Authoritative, and read by the scripts.
 assets/marp-logo.png      the canonical logo. Every component carries a copy.
-scripts/marp.{ps1,sh}     clone, status, pull, doctor, db, spec, verify, worktree, harness
+scripts/marp.{ps1,sh}     clone, status, pull, doctor, db, files, spec, verify, worktree, harness
 scripts/db.{ps1,sh}       up, down, status, env, dump, load, destroy
+scripts/files.mjs         the file server: setup, up, down, status, check, service
 scripts/harness/          the checks, in Node. One implementation, several callers.
 architecture/decisions/   cross-repository ADRs
 architecture/contracts.md the coupling points between repositories

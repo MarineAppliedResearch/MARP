@@ -31,3 +31,7 @@ jobs:
       # a gate that always allows looks exactly like a gate with nothing to block.
       - name: The gates actually gate
         run: node scripts/harness/self-test.mjs
+
+      # On made-up workspaces: nothing is installed or started.
+      - name: The file server's setup
+        run: node --test scripts/files.test.mjs

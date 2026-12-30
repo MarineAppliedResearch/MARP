@@ -14,6 +14,7 @@
 /marp-jellyfin/
 /marp-inference-worker/
 /marp-video-player/
+/marp-file-server/
 
 # --- Related repositories (in the workspace, not part of a deployment) ---
 /VIDEO_PROCESSING_GUI/

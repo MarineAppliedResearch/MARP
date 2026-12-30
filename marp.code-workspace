@@ -21,6 +21,10 @@
       "path": "marp-inference-worker"
     },
     {
+      "name": "marp-file-server",
+      "path": "marp-file-server"
+    },
+    {
       "name": "VIDEO_PROCESSING_GUI (related)",
       "path": "VIDEO_PROCESSING_GUI"
     }

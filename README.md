@@ -16,13 +16,14 @@
   <a href="https://github.com/MarineAppliedResearch/MARP_API">API</a> &middot;
   <a href="https://github.com/MarineAppliedResearch/marp-video-player">Video player</a> &middot;
   <a href="https://github.com/MarineAppliedResearch/marp-inference-worker">Inference worker</a> &middot;
+  <a href="https://github.com/MarineAppliedResearch/marp-file-server">File server</a> &middot;
   <a href="https://github.com/MarineAppliedResearch/marp-jellyfin">Video server</a>
 </p>
 <!-- marp:brand end -->
 
 <p align="center">
   <img alt="Project status" src="https://img.shields.io/badge/status-internal%20production%20%7C%20active%20development-05b9c8">
-  <img alt="Repositories" src="https://img.shields.io/badge/repositories-5-05b9c8">
+  <img alt="Repositories" src="https://img.shields.io/badge/repositories-6-05b9c8">
 </p>
 
 <table width="100%">
@@ -41,7 +42,7 @@ The goal is a single system that builds easily and can be worked on as a whole, 
 
 ## Getting the whole workspace
 
-Clone this repository and run one command. It clones every component, installs what the API needs, builds a database with the MARP schema in it, creates a login, and hands the annotation GUI an application token.
+Clone this repository and run one command. It clones every component, installs what the API needs, builds a database with the MARP schema in it, creates a login, starts the file server, and hands the annotation GUI an application token.
 
 ```powershell
 git clone https://github.com/MarineAppliedResearch/MARP.git
@@ -70,7 +71,7 @@ npm run dev                   # http://localhost:3000
 
 Log in with the username you gave. `/api-docs` and `/developer-docs` are served from the same place.
 
-Expect around 640 MB of repositories plus a 330 MB PostgreSQL download the first time. Every slow step reports progress, so a quiet minute means something is wrong rather than working.
+Expect around 640 MB of repositories, a 330 MB PostgreSQL download and a smaller one for the file server's storage engine the first time. Every slow step reports progress, so a quiet minute means something is wrong rather than working.
 
 `setup` is idempotent: it skips whatever is already done, so it is safe to re-run after fixing whatever stopped it.
 
@@ -81,7 +82,8 @@ Expect around 640 MB of repositories plus a 330 MB PostgreSQL download the first
 3. Writes `MARP_API/.env`: the database settings, a generated `AUTH_SESSION_SECRET`, and `BOOTSTRAP_ADMIN_NAME`. This happens before the database is built, because the bootstrap migration reads that name when it creates the first administrator.
 4. Downloads and starts PostgreSQL, then has `marp-api` restore its baseline schema and run its migrations.
 5. Gives the first administrator a password. The bootstrap migration deliberately sets none — a password hash in a committed migration would be a credential in source control — so without this step the only administrator holds every permission and cannot log in.
-6. Mints the `annotation-gui` application token and writes it to `VIDEO_PROCESSING_GUI/MAREGUI_PROOFofCONCEPT/data/MARP_API_TOKEN.txt`, which is git-ignored there. Every route requires a permission, so the GUI cannot call anything without it.
+6. Installs the file server, connects it to `marp-api` with a key only the two know, and starts it. If this fails, setup carries on and MARP keeps files on its own disk. `-NoFiles` leaves it out.
+7. Mints the `annotation-gui` application token and writes it to `VIDEO_PROCESSING_GUI/MAREGUI_PROOFofCONCEPT/data/MARP_API_TOKEN.txt`, which is git-ignored there. Every route requires a permission, so the GUI cannot call anything without it.
 
 `API_IP_ADDRESS.txt` in that same directory is **tracked** in the GUI's repository, so `setup` checks it and reports rather than rewriting it.
 
@@ -97,6 +99,7 @@ Expect around 640 MB of repositories plus a 330 MB PostgreSQL download the first
 | `pull` | Fast-forward every clean repository. Skips any with uncommitted work. |
 | `doctor` | Check the workspace is sound. Run this if anything looks wrong. |
 | `db` | The database: `up`, `down`, `status`, `env`, `destroy`. |
+| `files` | The file server: `setup`, `up`, `down`, `status`, `check`, `service`. `marp files help` has the rest. |
 
 Any command takes a single repository, named either as the registry calls it or as the directory is spelled — both are accepted because both are what you have in front of you:
 
@@ -125,7 +128,7 @@ PostgreSQL lives inside the workspace, so it has to be stopped before the worksp
 
 ### Linux and macOS
 
-`scripts/marp.sh` covers `clone`, `list`, `status`, `pull`, `doctor` and `db`. `setup` is currently PowerShell only; on other platforms run `db up` and then `marp-api`'s own two commands, which the output tells you.
+`scripts/marp.sh` covers `clone`, `list`, `status`, `pull`, `doctor`, `db` and `files`. `setup` is currently PowerShell only; on other platforms run `db up`, then `marp-api`'s own two commands, which the output tells you, then `files setup` and `files up`.
 
 On Linux, `db up` uses the PostgreSQL you already have rather than downloading one — the PostgreSQL project publishes no portable Linux build — and prints the install command if there is none.
 
@@ -139,6 +142,7 @@ MARP/                        this repository
 ├── marp-jellyfin/           component repository
 ├── marp-video-player/       component repository
 ├── marp-inference-worker/   component repository
+├── marp-file-server/        component repository
 ├── VIDEO_PROCESSING_GUI/    related repository
 ├── architecture/            system architecture and component boundaries
 ├── config/                  shared example configuration
@@ -179,6 +183,23 @@ On Linux it uses the PostgreSQL you already have instead of downloading one, bec
 
 Nothing forces you to use it. `marp-api` connects through five `DB_*` variables and has no idea what is serving them, so pointing it at any other PostgreSQL is exactly as supported as it was before, and `db up` need never be run.
 
+## The file server
+
+MARP makes a lot of large files: pictures cut from the video, map tiles, training datasets, models, raw files from the ROV. [`marp-file-server`](https://github.com/MarineAppliedResearch/marp-file-server) stores them on their own server, so the API's disk does not fill up with them. Dive video is not one of them; it stays on the video server.
+
+- **MARP decides, the file server keeps.** Files that cannot be made again are kept for good. Files that can be, such as map tiles and thumbnails, have a size limit set on MARP's admin page.
+- **Signing in to MARP is signing in to it.** There are no separate accounts.
+- **In development it runs beside the API.** In production it has a machine of its own. [deployment/README.md](deployment/README.md) says how.
+
+`marp setup` starts it. After restarting the computer:
+
+```powershell
+.\scripts\marp.ps1 files up
+.\scripts\marp.ps1 files status    # whether it is up, and what it holds
+```
+
+It describes its own API at `/api-docs`, and `marp files status` says where yours is. MARP works without it, and then keeps files on its own disk.
+
 ## Components and related repositories
 
 `services/repos.yml` is the canonical registry. It separates two categories, because they are used differently.
@@ -196,8 +217,9 @@ when its README does not show it, or when the shared brand block above has drift
 | Video server (Jellyfin fork) | `marp-jellyfin` | .NET SDK | active |
 | ML inference service | `marp-inference-worker` | Python 3.10+, NVIDIA GPU | active |
 | Reusable video player | `marp-video-player` | Node 20+ | active |
+| File server | `marp-file-server` | Node 22+ | active |
 
-`MARP_API` plus PostgreSQL is the smallest useful MARP install. The inference worker is optional.
+`MARP_API` plus PostgreSQL is the smallest useful MARP install. The inference worker and the file server are optional.
 
 **Related repositories** are developed alongside MARP but are not part of a MARP deployment. They are in this workspace so they can be maintained against the components they talk to.
 
@@ -218,12 +240,13 @@ What the umbrella provides today:
 - The workspace layout and the component registry (`services/repos.yml`).
 - `scripts/marp` — clone, list, status, pull, doctor.
 - `scripts/marp db` — a PostgreSQL, provisioned and populated, with no installer or container runtime.
+- `scripts/marp files` — the file server, installed, connected and started, here or on a machine of its own.
 - `scripts/marp.ps1 setup` — a bare clone to a running database with a login and a GUI token, in one command.
 
 What does not exist yet:
 
 - **Nothing verifies a change in one component against another.** A `MARP_API` change that breaks the annotation GUI, or a player change that breaks its WebView2 host, is still found by hand. This is the largest remaining gap.
-- No cross-component build or deployment definition.
+- No cross-component build, and only the file server has deployment steps.
 - `setup` is PowerShell only. `scripts/marp.sh` covers everything else.
 - `marp-jellyfin` cannot be built locally; it needs the .NET 9 SDK and currently runs on the development VM.
 
