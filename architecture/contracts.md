@@ -14,10 +14,12 @@ nobody will remember to check.
 | marp-api → video-processing-gui | the HTTP API surface | `docs/openapi.generated.json` is committed and CI reports its diff against the merge base. **Advisory only** — nothing fails, and nothing tests the GUI against a changed API. |
 | marp-video-player → video-processing-gui | the `MarpVideoEngine` global, the `postMessage` protocol, `app/player.html`'s query parameters | `test/e2e/host-contract.spec.js` in marp-video-player, from that side only |
 | marp-api → marp-video-server | the Jellyfin API | nothing |
+| marp-api → marp-file-server | `GET /api/v2/auth/principal`: who a sign-in belongs to, and whether it is a GPU worker's | marp-api's own tests of that route. Nothing runs the two together. |
+| marp-file-server → marp-api | the `/v1` API, described at its own `/openapi.json`, and the key both hold as `MARP_FILES_KEY` | `marp files check` compares the keys. marp-api tests against a stand-in, so nothing runs the two together. |
 | marp-inference-worker → a future coordinator | standardised detection results | nothing; the coordinator does not exist yet |
 
-**Two of the four have no detection at all.** That is the honest state, and it is the gap
-worth closing next.
+**Two of the six have no detection at all, and two more are tested from one side only.** That
+is the honest state, and it is the gap worth closing next.
 
 ## Add, never change
 

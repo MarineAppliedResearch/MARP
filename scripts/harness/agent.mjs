@@ -40,9 +40,10 @@
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, cpSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { join, resolve, relative, sep, basename } from 'node:path';
 import { UMBRELLA, readRegistry, step, ok, warn, fail, dim, cyan } from './lib.mjs';
+import { writeSetting } from '../files.mjs';
 
 /** Where isolated copies live. Outside the umbrella, so it never sees them. */
 const ROOT = resolve(UMBRELLA, '..', 'marp-agents');
@@ -366,6 +367,10 @@ async function provision({ dir, name, branch, entry, repoPath }) {
       '# This workspace has its own thumbnails, under its own storage/.',
       'THUMBNAIL_STORAGE_DIR=storage/observation-thumbnails',
       '',
+      /* Two copies must never share files, and nothing here needs a file server, so an
+         agent's MARP keeps its own. A task about the file server sets one up by hand. */
+      '# No file server: this workspace keeps map tiles in its own storage/.',
+      '',
       `AUTH_SESSION_SECRET=agent-${slug(branch)}-${Math.random().toString(36).slice(2, 12)}`,
       '',
     ];
@@ -377,6 +382,20 @@ async function provision({ dir, name, branch, entry, repoPath }) {
     }
     writeFileSync(join(dir, '.env'), env.join('\n'));
     ok('.env written');
+  }
+
+  /* The file server's own repository: its own ports, key and data folder, so an agent
+     working on it never touches the one in use. */
+  if (entry.name === 'marp-file-server' && !existsSync(envPath)) {
+    step('.env');
+    let text = readFileSync(join(dir, '.env.example'), 'utf8');
+    const enginePort = 22000 + (apiPort - API_BASE) * 10;
+    for (const [key, value] of Object.entries({
+      MARP_URL: 'http://127.0.0.1:3000', MARP_FILES_KEY: randomBytes(32).toString('hex'),
+      MARP_FILES_DATA: './data', MARP_FILES_PORT: apiPort, MARP_FILES_ENGINE_PORT: enginePort,
+    })) text = writeSetting(text, key, value);
+    writeFileSync(envPath, text);
+    ok(`file server port ${apiPort}, engine ports from ${enginePort}, files in its own data/`);
   }
 
   return { apiPort, dbPort };

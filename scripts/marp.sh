@@ -38,6 +38,8 @@ Commands:
 
   db        Manage the local development PostgreSQL. `db --help` for its own
             options, including --port for a second worktree's database.
+  files     The MARP File Server, which holds MARP's large files: setup, up,
+            down, status, check, service. `files help` for its options.
   harness   check | sync | install -- the shared instruction blocks and the
             checks over instruction files.
   spec      check | new -- the task specification and gate G1.
@@ -97,6 +99,14 @@ case "${1:-}" in
             exit 127
         fi
         exec node "$SCRIPT_DIR/harness/cli.mjs" "$@"
+        ;;
+    files)
+        if ! command -v node >/dev/null 2>&1; then
+            echo "node is not on PATH. The file server needs it." >&2
+            exit 127
+        fi
+        shift
+        exec node "$SCRIPT_DIR/files.mjs" "$@"
         ;;
 esac
 
@@ -278,6 +288,10 @@ show_next_steps() {
             step_line "Create marp-api's configuration" 'cd MARP_API && cp .env.example .env'
             step_line 'Put the DB_* lines from `db up` into MARP_API/.env, and set' \
                       'AUTH_SESSION_SECRET  (any long random string)'
+        fi
+
+        if [ -f "$REPO_ROOT/marp-file-server/package.json" ] && [ ! -f "$REPO_ROOT/marp-file-server/.env" ]; then
+            step_line 'Set up the file server, and start it' 'sh scripts/marp.sh files setup && sh scripts/marp.sh files up'
         fi
 
         step_line 'Run the API at http://localhost:3000' 'cd MARP_API && npm run dev'
@@ -481,6 +495,13 @@ cmd_doctor() {
         pass 'shared instruction blocks, instruction files and the gates'
     else
         fail 'harness check failed -- run: scripts/marp.sh harness check'
+    fi
+
+    head1 'File server'
+    if ! command -v node >/dev/null 2>&1; then
+        warn 'node is not on PATH, so the file server was not checked'
+    elif ! node "$SCRIPT_DIR/files.mjs" check; then
+        fail 'the file server needs attention, as above'
     fi
 
     head1 'Umbrella working tree'

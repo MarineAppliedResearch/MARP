@@ -257,6 +257,29 @@ contract — the `MarpVideoEngine` global, the `postMessage` protocol, and
 `app/player.html`'s query parameters — must not change casually. See that
 repository's own `CLAUDE.md`.
 
+### marp-file-server — `marp-file-server/`
+
+Stores MARP's large files on their own server: map tiles now, and the rest one kind at a time.
+Dive video stays on marp-video-server.
+
+- **Runtime:** Node 22+, no npm dependencies. The storage engine inside it is downloaded.
+- **Config:** `.env` in the repo root, git-ignored. `marp files setup` writes it, and MARP's half.
+
+```bash
+marp files setup                 # install and connect it; safe to run again
+marp files up                    # start it. `down` stops it, `status` says what it holds
+cd marp-file-server
+npm test                         # quick, no engine
+npm run test:engine              # starts real servers on spare ports, half a minute
+```
+
+It describes itself at `/api-docs` and `/developer-docs`. **MARP works without it**, keeping files
+on its own disk, and maps still draw while it is down. The key it shares with MARP is never
+printed; `marp files check` says whether both sides have the same one.
+
+An agent's working copy of marp-api has no file server. A working copy of marp-file-server
+gets its own ports, key and data folder, so it never touches the one in use.
+
 ### marp-video-server — `marp-jellyfin/`
 
 Jellyfin fork, ~93 MB checked out.
@@ -294,6 +317,7 @@ The coupling points that matter:
 | marp-api and VIDEO_PROCESSING_GUI | the HTTP API surface |
 | marp-video-player and VIDEO_PROCESSING_GUI | the WebView2 bridge, the `MarpVideoEngine` global, and `player.html`'s query parameters |
 | marp-api and marp-video-server | the Jellyfin API |
+| marp-api and marp-file-server | the file server's `/v1` API, MARP's `/auth/principal`, and the shared key |
 
 Nothing detects when a change on one side breaks the other. That gap is known
 and untracked.

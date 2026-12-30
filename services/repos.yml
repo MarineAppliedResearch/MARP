@@ -129,6 +129,24 @@ components:
 
       Deliberately not consumed by marp-api: the two are disconnected.
 
+  marp-file-server:
+    repository: MarineAppliedResearch/marp-file-server
+    directory: marp-file-server
+    default_branch: develop
+    visibility: public
+    role: Stores MARP's large files, controlled by the MARP API
+    runtime: Node 22+, SeaweedFS (downloaded by `marp files setup`)
+    platforms: [linux, windows]
+    status: active
+    notes: >
+      Holds what used to pile up on the API's own disk. MARP decides what is
+      kept and for how long; this keeps it. Map tiles are the first files to
+      move, and the rest follow one kind at a time. Dive video stays on
+      marp-video-server.
+
+      Runs beside the API in development and on its own machine in production.
+      Optional: without one, marp-api keeps files itself. No npm dependencies.
+
 
 # ---------------------------------------------------------------------------
 # Related: developed alongside MARP, but not part of a MARP deployment

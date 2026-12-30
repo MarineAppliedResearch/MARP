@@ -30,6 +30,9 @@
                 umbrella cannot absorb a component.
       db        Provision and run the PostgreSQL database that marp-api needs.
                 Delegates to scripts/db.ps1 -- see `marp db` subcommands
+      files     Install, connect, start and check the MARP File Server, which
+                holds MARP's large files. Delegates to scripts/files.mjs --
+                see `marp files help`
 
     harness     check | sync | install -- the shared instruction blocks, and the
                 checks over instruction files. Delegates to scripts/harness/.
@@ -39,7 +42,7 @@
                 up, down, status, env, dump, load and destroy.
 
 .PARAMETER Command
-    One of setup, clone, list, status, pull, doctor, db. Defaults to clone: it is the
+    One of setup, clone, list, status, pull, doctor, db, files. Defaults to clone: it is the
     reason this script exists, and it is safe to repeat -- it skips whatever is
     already present and refuses to write into a directory it did not create.
 
@@ -83,6 +86,10 @@
     Download, start and populate the PostgreSQL database marp-api needs.
 
 .EXAMPLE
+    .\scripts\marp.ps1 files up
+    Start the file server.
+
+.EXAMPLE
     .\scripts\marp.ps1 db dump
     Copy the development corpus out -- the database and the thumbnails both.
 
@@ -99,7 +106,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'clone', 'list', 'status', 'pull', 'doctor', 'db',
+    [ValidateSet('setup', 'clone', 'list', 'status', 'pull', 'doctor', 'db', 'files',
                  'harness', 'spec', 'verify', 'agent', 'worktree')]
     [string]$Command = 'clone',
 
@@ -150,6 +157,9 @@ param(
 
     # Skip creating the application token for the annotation GUI.
     [switch]$NoToken,
+
+    # Leave the file server out, so MARP keeps files on its own disk.
+    [switch]$NoFiles,
 
     # Leave the database empty instead of loading the published test corpus.
     # For a workspace that is going to load its own data, or when there is no
@@ -579,6 +589,16 @@ function Invoke-Setup {
     Write-Host 'First administrator' -ForegroundColor Cyan
     $loginReady = Set-FirstAdministrator -ApiDir $apiDir
 
+    # After .env exists, because this adds MARP's half of the connection to it.
+    $filesRunning = $false
+    if ($NoFiles) {
+        Write-Host ''
+        Write-Host 'Skipping the file server (-NoFiles). MARP keeps files on its own disk.' -ForegroundColor DarkGray
+    } else {
+        Write-Host ''
+        $filesRunning = Start-FileServer
+    }
+
     $token = $null
     if (-not $NoToken) {
         Write-Host ''
@@ -600,7 +620,34 @@ function Invoke-Setup {
     if ($token) {
         Write-Host '  The annotation GUI has its token; build and run it.' -ForegroundColor DarkGray
     }
+    if ($filesRunning) {
+        Write-Host '  The file server is running. After a restart: .\scripts\marp.ps1 files up' -ForegroundColor DarkGray
+    }
     Write-Host '  Jellyfin settings in .env are only needed for routes that resolve media.' -ForegroundColor DarkGray
+}
+
+<#
+.SYNOPSIS
+    Install the file server, connect it to MARP and start it.
+
+.DESCRIPTION
+    Never fatal, for the same reason as the corpus: MARP keeps files on its own
+    disk without one, and draws its maps when one is set up but not running.
+
+.OUTPUTS
+    System.Boolean. True when it is running.
+#>
+function Start-FileServer {
+    $files = Join-Path $PSScriptRoot 'files.mjs'
+    foreach ($step in @('setup', 'up')) {
+        Invoke-Native 'node' @($files, $step)
+        if ($script:LastNativeExit -ne 0) {
+            Write-Host '  Carrying on without the file server. To try again:' -ForegroundColor Yellow
+            Write-Host '      .\scripts\marp.ps1 files setup   then   .\scripts\marp.ps1 files up' -ForegroundColor DarkGray
+            return $false
+        }
+    }
+    return $true
 }
 
 <#
@@ -1187,6 +1234,12 @@ function Invoke-Doctor {
         }
     }
 
+    Write-Host 'File server' -ForegroundColor Cyan
+    if (Get-Command node -ErrorAction SilentlyContinue) {
+        Invoke-Native 'node' @((Join-Path $PSScriptRoot 'files.mjs'), 'check')
+        if ($script:LastNativeExit -ne 0) { Write-Fail 'the file server needs attention, as above' }
+    } else { Write-Warn 'node is not on PATH, so the file server was not checked' }
+
     Write-Host 'Work the dump does not have' -ForegroundColor Cyan
     Test-CorpusDrift
 
@@ -1220,20 +1273,28 @@ function Invoke-Doctor {
 # Markdown and JSON, which is fine in Node and miserable here. Node missing from PATH is
 # a routine state on a shell started before nvm was installed, so it is named rather
 # than blamed on the script.
-if ($Command -in @('harness', 'spec', 'verify', 'agent', 'worktree')) {
-    $cli = Join-Path $PSScriptRoot 'harness/cli.mjs'
+if ($Command -in @('harness', 'spec', 'verify', 'agent', 'worktree', 'files')) {
+    $cli = if ($Command -eq 'files') { Join-Path $PSScriptRoot 'files.mjs' } else { Join-Path $PSScriptRoot 'harness/cli.mjs' }
     if (-not (Test-Path -LiteralPath $cli)) { throw "Missing $cli" }
 
     $node = Get-Command node -ErrorAction SilentlyContinue
     if (-not $node) {
-        Write-Host 'node is not on PATH. The harness commands need it.' -ForegroundColor Red
+        Write-Host "node is not on PATH. `marp $Command` needs it." -ForegroundColor Red
         Write-Host 'The nvm symlink is at C:/nvm4w/nodejs; prepend it to PATH.' -ForegroundColor DarkGray
         exit 127
     }
 
-    $arguments = @($Command)
+    # Typed, because an empty array that came out of an `if` is $null, and adding text to
+    # that joins the words into one string.
+    [string[]]$arguments = @()
+    if ($Command -ne 'files') { $arguments += $Command }
     if ($Component) { $arguments += $Component }
     if ($Rest) { $arguments += $Rest }
+    # PowerShell takes --port and --data for this script's own -Port and -DataDirName.
+    if ($Command -eq 'files') {
+        if ($PSBoundParameters.ContainsKey('Port')) { $arguments += @('--port', "$Port") }
+        if ($PSBoundParameters.ContainsKey('DataDirName')) { $arguments += @('--data', $DataDirName) }
+    }
 
     & node $cli @arguments
     exit $LASTEXITCODE
