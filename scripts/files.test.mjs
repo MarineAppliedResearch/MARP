@@ -59,12 +59,13 @@ test('two different keys are left for a person to sort out', () => {
   assert.doesNotMatch(said.join('\n'), /one-key|another-key/);
 });
 
-test('on a machine of its own it says what MARP needs, without the key', () => {
+test('on a machine of its own it needs only the address of MARP, and joins by itself', () => {
   rmSync(at.api, { recursive: true });
-  assert.equal(run({ 'marp-url': 'https://marp.example.org', host: '0.0.0.0', cert: '/c.pem', 'cert-key': '/k.pem', copies: '/other/disk' }), 0);
+  assert.equal(run({ 'marp-url': 'https://marp.example.org', host: '0.0.0.0', copies: '/other/disk' }), 0);
   const now = connection(at);
   assert.deepEqual([now.marpUrl, now.secure, now.reach, now.copies], ['https://marp.example.org', true, '127.0.0.1', '/other/disk']);
-  assert.match(said.join('\n'), /MARP_FILES_URL=/);
+  assert.match(said.join('\n'), /will join https:\/\/marp\.example\.org/);
+  assert.doesNotMatch(said.join('\n'), /this computer only/);
   assert.doesNotMatch(said.join('\n'), new RegExp(now.key));
 });
 

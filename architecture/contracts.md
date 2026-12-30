@@ -15,10 +15,11 @@ nobody will remember to check.
 | marp-video-player → video-processing-gui | the `MarpVideoEngine` global, the `postMessage` protocol, `app/player.html`'s query parameters | `test/e2e/host-contract.spec.js` in marp-video-player, from that side only |
 | marp-api → marp-video-server | the Jellyfin API | nothing |
 | marp-api → marp-file-server | `GET /api/v2/auth/principal`: who a sign-in belongs to, and whether it is a GPU worker's | marp-api's own tests of that route. Nothing runs the two together. |
-| marp-file-server → marp-api | the `/v1` API, described at its own `/openapi.json`, and the key both hold as `MARP_FILES_KEY` | `marp files check` compares the keys. marp-api tests against a stand-in, so nothing runs the two together. |
+| marp-file-server → marp-api | the `/v1` API, described at its own `/openapi.json`, and the key MARP is given when the file server joins (or both hold as `MARP_FILES_KEY`) | `marp files check` compares keys set in `.env`. marp-api tests against a stand-in, so nothing runs the two together. |
+| marp-api → marp-file-server | `POST /api/v2/file-servers/join` and `/heartbeat`: how a file server joins a MARP and reports to it | each side's own tests. Nothing runs the two together. |
 | marp-inference-worker → a future coordinator | standardised detection results | nothing; the coordinator does not exist yet |
 
-**Two of the six have no detection at all, and two more are tested from one side only.** That
+**Two of the seven have no detection at all, and the rest are tested from one side only.** That
 is the honest state, and it is the gap worth closing next.
 
 ## Add, never change

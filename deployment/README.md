@@ -17,9 +17,9 @@ In development they can all share one computer.
 
 ### 1. Before you start
 
-- **A certificate** for the name browsers and GPU workers will use for it. It will not listen on the network without one.
-- **Port 3100** open to the MARP machine and the GPU workers. Not to the internet, unless browsers are to fetch files from it directly.
-- **MARP** must answer `GET /api/v2/auth/principal`, which came in with file server support. The file server asks it who somebody is.
+- **Port 3100** open from the MARP machine to this one, and MARP's own port open the other way. Not to the internet, unless browsers are to fetch files from it directly.
+- **A certificate** only if browsers are to do that. Otherwise the file server makes its own, and MARP remembers it.
+- An IP address and port is enough for either. Neither needs a name.
 
 ### 2. On the file server's machine
 
@@ -27,8 +27,8 @@ In development they can all share one computer.
 git clone --branch master https://github.com/MarineAppliedResearch/MARP.git && cd MARP
 sh scripts/marp.sh clone marp-file-server
 sh scripts/marp.sh files setup \
-  --marp-url https://marp.example.org \
-  --host 0.0.0.0 --cert /path/to/cert.pem --cert-key /path/to/key.pem \
+  --marp-url https://192.0.2.10:3000 \
+  --host 0.0.0.0 \
   --data /mnt/files/marp \
   --copies /mnt/second-disk/marp-copies
 sh scripts/marp.sh files service install      # with sudo; on Windows, as an administrator
@@ -41,16 +41,11 @@ On Windows it is `.\scripts\marp.ps1 files ...` with the same options, on one li
 
 **Make the copies folder yourself first.** The file server never makes it, so that when that disk is unplugged nothing is written in its place.
 
-### 3. On the MARP machine
+### 3. On MARP's admin page
 
-`files setup` made a key, in `marp-file-server/.env` on the file server's machine. Add both of these to `MARP_API/.env`, and restart the API:
+It has joined by itself, as a GPU worker does, and shows under **File storage** as **Waiting**. Choose **Use**. MARP checks that it can reach it, and new files go there from then on. If one shows up that should not be there, choose **Remove**.
 
-```bash
-MARP_FILES_URL=https://files.example.org:3100
-MARP_FILES_KEY=<the same key>
-```
-
-The key lets its holder store and delete every file. Move it the way you would a password, not by e-mail or chat.
+There is no key to carry across. The file server hands MARP one when it joins, and MARP keeps it sealed.
 
 Then copy over the map tiles MARP already has. It checks each one, leaves the originals, and can be run again:
 
@@ -64,9 +59,28 @@ cd MARP_API && node scripts/copy-map-tiles-to-file-server.js
 - The Dive map draws, and the tile count on that page goes up as you look around somewhere new.
 - `marp files status` on the file server's machine shows second copies being made, and no warning that they are on the same disk.
 
+### More than one
+
+Set up another the same way, on another machine or another disk, and choose **Use**. Then, for each kind of file under **Where files are kept**, tick its servers and choose:
+
+- **Spread:** each file is on one of them. This is for more room. New files go to each by how much room it has.
+- **Mirror:** each file is on all of them. They share the work, and any one can be away. One that was is brought up to date when it is back.
+
+This can be changed at any time. Files move in the background and can be used all the while. To take a server away, choose **Empty**, wait for it to say so, then **Remove**.
+
+### More than one MARP
+
+A file server can work for several MARPs. Each keeps its own files there, with its own limits, and none can see another's. On the file server's machine:
+
+```bash
+sh scripts/marp.sh files marps add https://192.0.2.20:3000
+```
+
+Or from the admin page of the MARP it joined first, under **Settings**. Somebody at the other MARP then chooses **Use**. The same place has a switch for each MARP that says whether the file server phones it.
+
 ### Going back
 
-Take the two `MARP_FILES_` lines out of `MARP_API/.env` and restart the API. MARP keeps files on its own disk again. The file server's files are untouched. Map tiles are fetched again as people look at them.
+A MARP that has used a file server keeps its files there, so there has to be one. To go back to one, **Empty** the others.
 
 ### Updating it
 

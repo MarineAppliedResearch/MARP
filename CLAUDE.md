@@ -259,7 +259,7 @@ repository's own `CLAUDE.md`.
 
 ### marp-file-server — `marp-file-server/`
 
-Stores MARP's large files on their own server: map tiles now, and the rest one kind at a time.
+Stores MARP's large files on their own server. MARP can use several, and one can work for several MARPs.
 Dive video stays on marp-video-server.
 
 - **Runtime:** Node 22+, no npm dependencies. The storage engine inside it is downloaded.
@@ -268,6 +268,7 @@ Dive video stays on marp-video-server.
 ```bash
 marp files setup                 # install and connect it; safe to run again
 marp files up                    # start it. `down` stops it, `status` says what it holds
+marp files marps                 # the MARPs it works for, and adding one
 cd marp-file-server
 npm test                         # quick, no engine
 npm run test:engine              # starts real servers on spare ports, half a minute

@@ -11,12 +11,14 @@
  *   marp files check      what `marp doctor` asks: is it installed, and do both sides agree?
  *   marp files service    install | status | remove -- start it with the computer
  *   marp files copy-tiles copy the map tiles MARP already has over to it
+ *   marp files marps      the MARPs it works for. `marps add <address>` joins it to one more,
+ *                         and `marps phone <id> on|off` says whether it phones home
  *
  * For a file server on its own machine, `setup` takes:
  *
- *   --marp-url <address>  where MARP is
- *   --host <address>      what to listen on, such as 0.0.0.0. Needs a certificate
- *   --cert <file> --cert-key <file>
+ *   --marp-url <address>  where MARP is. It joins by itself, and waits on MARP's admin page
+ *   --host <address>      what to listen on, such as 0.0.0.0
+ *   --cert <file> --cert-key <file>   only if you have one. Otherwise it makes its own
  *   --data <folder>       where the files go
  *   --copies <folder>     a folder on another disk, for second copies of originals
  *   --port <number>       default 3100
@@ -77,7 +79,7 @@ export function connection({ server, serverEnv }) {
   const data = get('MARP_FILES_DATA') || './data';
   const reach = ['0.0.0.0', '::', 'localhost'].includes(host) ? '127.0.0.1' : host;
   return {
-    port: Number(get('MARP_FILES_PORT') || 3100), secure: Boolean(get('MARP_FILES_TLS_CERT')), reach, key: get('MARP_FILES_KEY'),
+    port: Number(get('MARP_FILES_PORT') || 3100), secure: Boolean(get('MARP_FILES_TLS_CERT')) || !['127.0.0.1', '::1', 'localhost'].includes(host), reach, key: get('MARP_FILES_KEY'),
     marpUrl: get('MARP_URL'), copies: get('MARP_FILES_COPY_DIR'), data: isAbsolute(data) ? data : resolve(server, data),
   };
 }
@@ -157,9 +159,8 @@ export function setup(at, options = {}, { install = true } = {}) {
 
   const now = connection(at);
   if (api === null) {
-    warn('MARP is not set up here. In the .env of the machine it is on, set:');
-    console.log(`           MARP_FILES_URL=${options.host ? 'the address of this machine, such as https://files.example.org:' : 'http://127.0.0.1:'}${now.port}`);
-    console.log(`           MARP_FILES_KEY=the same value as in ${at.serverEnv}`);
+    if (['127.0.0.1', '::1', 'localhost'].includes(readSetting(text, 'MARP_FILES_HOST') || '127.0.0.1')) warn('it listens to this computer only. For a MARP on another one: marp files setup --host 0.0.0.0');
+    ok(`it will join ${now.marpUrl} when it starts. Then, on MARP's admin page under File storage, choose Use`);
     return 0;
   }
   /* An address MARP already has may be another machine's, so only this one's is changed. */
@@ -302,6 +303,11 @@ function service(at, args) {
   return spawnSync(process.execPath, ['scripts/service.js', ...args], { cwd: at.server, stdio: 'inherit' }).status ?? 1;
 }
 
+function marps(at, args) {
+  if (!present(at)) return 1;
+  return spawnSync(process.execPath, ['scripts/marps.js', ...args], { cwd: at.server, stdio: 'inherit' }).status ?? 1;
+}
+
 function copyTiles(at) {
   const script = join(at.api, 'scripts', 'copy-map-tiles-to-file-server.js');
   if (!existsSync(script)) { fail('This MARP_API has no scripts/copy-map-tiles-to-file-server.js. It needs a newer version.'); return 1; }
@@ -324,6 +330,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (command !== 'check') step('File server');
     code = await { up, down, status, check }[command](at);
   } else if (command === 'service') code = service(at, rest);
+  else if (command === 'marps') code = marps(at, rest);
   else if (command === 'copy-tiles') code = copyTiles(at);
   else if (['help', '--help', '-h'].includes(command)) { help(); code = 0; }
   else { fail(`there is no "marp files ${command}"`); help(); code = 2; }
