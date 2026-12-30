@@ -268,6 +268,7 @@ Dive video stays on marp-video-server.
 ```bash
 marp files setup                 # install and connect it; safe to run again
 marp files up                    # start it. `down` stops it, `status` says what it holds
+marp files service install       # have it start with the computer. A person has to allow it
 marp files marps                 # the MARPs it works for, and adding one
 cd marp-file-server
 npm test                         # quick, no engine
@@ -277,6 +278,10 @@ npm run test:engine              # starts real servers on spare ports, half a mi
 It describes itself at `/api-docs` and `/developer-docs`. **MARP works without it**: marp-api runs
 the same program itself when no file server is in use. Maps still draw while one is down. The key it shares with MARP is never
 printed; `marp files check` says whether both sides have the same one.
+
+It keeps itself running and **updates itself from the copy marp-api carries**, `vendor/marp-file-server`. So a change
+there reaches the others only once `scripts/update-file-server.js` has been run in marp-api. `src/keeper.js` is what
+starts it, not `src/main.js`.
 
 An agent's working copy of marp-api has no file server. A working copy of marp-file-server
 gets its own ports, key and data folder, so it never touches the one in use.

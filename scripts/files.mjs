@@ -4,12 +4,14 @@
  * It holds MARP's large files so the API does not have to (marp-file-server). This connects
  * the two: the key they share, and the address each has for the other.
  *
- *   marp files setup      connect it. Changes nothing already set
+ *   marp files setup      connect it. Changes nothing already set. On a machine of its own it also
+ *                         starts it, and has it start with the computer. That is all there is to do
  *   marp files up         start it, and wait until it answers
  *   marp files down       stop it. No files are touched
  *   marp files status     whether it is up, and what it holds
  *   marp files check      what `marp doctor` asks: is it set up, and do both sides agree?
- *   marp files service    install | status | remove -- start it with the computer
+ *   marp files service    install | status | remove -- start it with the computer. Installing asks
+ *                         you to allow it, once
  *   marp files copy-tiles copy the map tiles MARP already has over to it
  *   marp files marps      the MARPs it works for. `marps add <address>` joins it to one more,
  *                         and `marps phone <id> on|off` says whether it phones home
@@ -22,6 +24,7 @@
  *   --data <folder>       where the files go
  *   --copies <folder>     a folder on another disk, for second copies of originals
  *   --port <number>       default 3100
+ *   --no-service          do not start it, or have it start with the computer
  *
  * One implementation, called by marp.ps1 and marp.sh, rather than one of each: it is all
  * settings files and one HTTP request. **The key is never printed.**
@@ -179,7 +182,9 @@ export function setup(at, options = {}) {
  * program's output, and whoever is reading that -- `marp setup` does -- waits for ever.
  */
 function launch({ server }) {
-  const args = [join(server, 'src', 'main.js'), '--log'];
+  // The keeper starts it, starts it again, and updates it. One from before that has none.
+  const keeper = join(server, 'src', 'keeper.js');
+  const args = [existsSync(keeper) ? keeper : join(server, 'src', 'main.js'), '--log'];
   if (process.platform !== 'win32') {
     const child = spawn(process.execPath, args, { cwd: server, detached: true, stdio: 'ignore' });
     child.unref();
@@ -223,8 +228,22 @@ function commandLine(pid) {
 async function down(at) {
   if (!present(at)) return 1;
   const now = connection(at);
-  let running;
-  try { running = JSON.parse(readFileSync(join(now.data, 'running.json'), 'utf8')); } catch { ok('it is not running'); return 0; }
+  const read = (name) => { try { return JSON.parse(readFileSync(join(now.data, name), 'utf8')); } catch { return null; } };
+  const service = isService(at);
+
+  // What looks after it goes first, or it would start it again. The file server then ends by itself.
+  const kept = read('keeper.json');
+  const keeper = () => /keeper\.js/.test(commandLine(kept?.pid) || '');
+  const had = Boolean(kept) && keeper();
+  if (had) {
+    // This is how it is asked to: Windows can only cut a program off.
+    writeFileSync(join(now.data, 'stop'), '');
+    for (let i = 0; i < 180 && existsSync(join(now.data, 'keeper.json')); i += 1) await sleep(500);
+    if (keeper()) process.kill(kept.pid, 'SIGKILL');
+  }
+  const stopped = () => { ok('stopped. Its files are untouched'); if (service) warn('it is a service here, so it starts again within a minute. To stop it for good: marp files service remove'); return 0; };
+  const running = read('running.json');
+  if (!running) { if (had) return stopped(); ok('it is not running'); return 0; }
 
   /* Matched on what they are, not only on their numbers: a number can since have gone to
      something else, and that must not be what gets stopped. */
@@ -237,8 +256,7 @@ async function down(at) {
   if (engine()) process.kill(running.engine, 'SIGKILL');
   if (server()) { fail(`It would not stop (process ${running.server}).`); return 1; }
   rmSync(join(now.data, 'running.json'), { force: true }); // Windows ended it before it could
-  ok('stopped. Its files are untouched');
-  return 0;
+  return stopped();
 }
 
 /* --------------------------------------------------------- status and check */
@@ -253,6 +271,7 @@ async function status(at) {
   if (state === 'other') { fail(taken(now)); return 1; }
   if (state === 'down') { warn(`not running. It would be at ${addressOf(now)}. Run: marp files up`); return 0; }
   const answer = await ask(now, '/v1/status');
+  if (!isService(at)) warn('it does not start with this computer. For that: marp files service install');
   const { version, disk, storage, secondCopy = { state: 'off' } } = answer.body;
   ok(`running at ${addressOf(now)}, version ${version}`);
   ok(`files in ${now.data}, ${size(disk.freeBytes)} free`);
@@ -296,6 +315,20 @@ function service(at, args) {
   if (!present(at)) return 1;
   return spawnSync(process.execPath, ['scripts/service.js', ...args], { cwd: at.server, stdio: 'inherit' }).status ?? 1;
 }
+const isService = (at) => spawnSync(process.execPath, ['scripts/service.js', 'status'], { cwd: at.server, stdio: 'ignore', windowsHide: true }).status === 0;
+
+/** Has it start with the computer, and waits until it runs that way. */
+async function looksAfterItself(at) {
+  await down(at);                            // one started by hand would be in the way
+  if (service(at, ['install']) !== 0) { warn('starting it for now. After a restart of this computer it has to be started by hand, until you run: marp files service install'); return up(at); }
+  const now = connection(at);
+  for (let i = 0; i < 240; i += 1) {
+    if (await stateOf(now) === 'up') { ok(`running at ${addressOf(now)}. It starts with this computer, starts again if it stops, and updates itself from MARP`); return 0; }
+    await sleep(500);
+  }
+  fail(`It did not answer within two minutes. Its logs are keeper.log and server.log in ${now.data}`);
+  return 1;
+}
 
 function marps(at, args) {
   if (!present(at)) return 1;
@@ -313,21 +346,24 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const at = places();
   const help = () => console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim());
   let code;
+  let done = false;
   if (command === 'setup') {
     const text = { type: 'string' };
     try {
-      const { values } = parseArgs({ args: rest, options: { 'marp-url': text, host: text, port: text, cert: text, 'cert-key': text, data: text, copies: text } });
+      const { values } = parseArgs({ args: rest, options: { 'marp-url': text, host: text, port: text, cert: text, 'cert-key': text, data: text, copies: text, 'no-service': { type: 'boolean' } } });
       step('File server');
       code = setup(at, values);
+      // With MARP beside it this is somebody's own computer, and `marp setup` starts it.
+      if (code === 0 && !values['no-service'] && !existsSync(at.apiEnv)) { code = await looksAfterItself(at); done = true; }
     } catch (error) { if (!String(error.code).startsWith('ERR_PARSE_ARGS')) throw error; fail(error.message); code = 2; }
   } else if (['up', 'down', 'status', 'check'].includes(command)) {
     if (command !== 'check') step('File server');
     code = await { up, down, status, check }[command](at);
-  } else if (command === 'service') code = service(at, rest);
+  } else if (command === 'service') code = rest[0] === 'install' ? await looksAfterItself(at) : service(at, rest);
   else if (command === 'marps') code = marps(at, rest);
   else if (command === 'copy-tiles') code = copyTiles(at);
   else if (['help', '--help', '-h'].includes(command)) { help(); code = 0; }
   else { fail(`there is no "marp files ${command}"`); help(); code = 2; }
-  if (code === 0 && command === 'setup') console.log(`\n${cyan('  Start it with:')} marp files up`);
+  if (code === 0 && command === 'setup' && !done) console.log(`\n${cyan('  Start it with:')} marp files up`);
   process.exit(code);
 }

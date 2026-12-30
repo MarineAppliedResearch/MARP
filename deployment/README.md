@@ -31,13 +31,13 @@ sh scripts/marp.sh files setup \
   --host 0.0.0.0 \
   --data /mnt/files/marp \
   --copies /mnt/second-disk/marp-copies
-sh scripts/marp.sh files service install      # with sudo; on Windows, as an administrator
-sh scripts/marp.sh files status
 ```
 
 On Windows it is `.\scripts\marp.ps1 files ...` with the same options, on one line.
 
-`service install` starts it now and with the computer, and starts it again if it stops. `clone` takes the `develop` branch; for production, check out the version you mean to run.
+That is all there is to do on this machine. Windows or Linux asks you once to allow it. From then on the file server starts with the computer without anybody signed in, starts again if it stops, and updates itself from MARP. On Windows it also lets others through the firewall to its port.
+
+`clone` takes the `develop` branch; for production, check out the version you mean to run.
 
 **Make the copies folder yourself first.** The file server never makes it, so that when that disk is unplugged nothing is written in its place.
 
@@ -47,11 +47,7 @@ It has joined by itself, as a GPU worker does, and shows under **File storage** 
 
 There is no key to carry across. The file server hands MARP one when it joins, and MARP keeps it sealed.
 
-Then copy over the map tiles MARP already has. It checks each one, leaves the originals, and can be run again:
-
-```bash
-cd MARP_API && node scripts/copy-map-tiles-to-file-server.js
-```
+The files MARP already has go to it by themselves, in the background. That section says how far each kind is.
 
 ### 4. Check it
 
@@ -84,17 +80,26 @@ Or from the admin page of the MARP it joined first, under **Settings**. Somebody
 
 ### Updating it
 
-```bash
-cd marp-file-server && git pull
-```
+Nothing to do. MARP carries a whole copy of the file server, so updating MARP updates them. Each fetches the newer version from MARP, checks it, and changes to it in a few seconds, one file server at a time. What is asked of it meanwhile waits. If the new version does not work there, it goes back to the one it had, and MARP's admin page says **Update failed** and why.
 
-Then stop it, and the service starts the new version: `sudo systemctl restart marp-file-server` on Linux, `marp files down` on Windows, where it is back within a minute. While it is down, maps still draw.
+This needs MARP to be reached by https when it is on another machine. `MARP_FILES_UPDATES=no` in the file server's `.env` turns it off.
 
 ### Looking after it
 
+- **Problems show on MARP's admin page,** under **File storage**: not answering, a disk that is nearly full, an update that failed.
 - **Backups:** second copies cover the files that cannot be made again. `npm run copies -- check` reads every copy and says whether it is good. Run it now and then.
 - **A lost disk:** set it up again, then `npm run copies -- restore` and `npm run copies -- adopt`. The file server's README has the details.
-- **Its log** is `server.log` in the data folder.
+- **Its logs** are `server.log` and `keeper.log` in the data folder.
+
+## MARP itself
+
+On its machine, once it runs:
+
+```bash
+cd MARP_API && npm run service -- install
+```
+
+It then starts with the computer too, and again whenever it ends. `DB_START_COMMAND` in its `.env` starts a database that does not start by itself. After an update, `npm run service -- restart`. Its log is `storage/logs/marp.log`.
 
 ## What is not written up yet
 
