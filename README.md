@@ -196,7 +196,8 @@ MARP makes a lot of large files: pictures cut from the video, map tiles, trainin
 `marp setup` starts it. After restarting the computer:
 
 ```powershell
-.\scripts\marp.ps1 files up
+.\scripts\marp.ps1 files up                 # until this computer restarts
+.\scripts\marp.ps1 files service install    # once, to have it start with the computer
 .\scripts\marp.ps1 files status    # whether it is up, and what it holds
 ```
 
