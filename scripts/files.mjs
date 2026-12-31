@@ -22,7 +22,6 @@
  *   --host <address>      what to listen on, such as 0.0.0.0
  *   --cert <file> --cert-key <file>   only if you have one. Otherwise it makes its own
  *   --data <folder>       where the files go
- *   --copies <folder>     a folder on another disk, for second copies of originals
  *   --port <number>       default 3100
  *   --no-service          do not start it, or have it start with the computer
  *
@@ -83,7 +82,7 @@ export function connection({ server, serverEnv }) {
   const reach = ['0.0.0.0', '::', 'localhost'].includes(host) ? '127.0.0.1' : host;
   return {
     port: Number(get('MARP_FILES_PORT') || 3100), secure: Boolean(get('MARP_FILES_TLS_CERT')) || !['127.0.0.1', '::1', 'localhost'].includes(host), reach, key: get('MARP_FILES_KEY'),
-    marpUrl: get('MARP_URL'), copies: get('MARP_FILES_COPY_DIR'), data: isAbsolute(data) ? data : resolve(server, data),
+    marpUrl: get('MARP_URL'), data: isAbsolute(data) ? data : resolve(server, data),
   };
 }
 
@@ -139,7 +138,6 @@ export function setup(at, options = {}) {
     MARP_FILES_DATA: [options.data, './data'],
     MARP_FILES_HOST: [options.host], MARP_FILES_PORT: [options.port],
     MARP_FILES_TLS_CERT: [options.cert], MARP_FILES_TLS_KEY: [options['cert-key']],
-    MARP_FILES_COPY_DIR: [options.copies],
   };
   for (const [name, [asked, otherwise]] of Object.entries(wanted)) {
     const value = asked ?? (readSetting(text, name) === null ? otherwise : undefined);
@@ -272,16 +270,17 @@ async function status(at) {
   if (state === 'down') { warn(`not running. It would be at ${addressOf(now)}. Run: marp files up`); return 0; }
   const answer = await ask(now, '/v1/status');
   if (!isService(at)) warn('it does not start with this computer. For that: marp files service install');
-  const { version, disk, storage, secondCopy = { state: 'off' } } = answer.body;
+  const { version, disk, storage, backups = [] } = answer.body;
   ok(`running at ${addressOf(now)}, version ${version}`);
   ok(`files in ${now.data}, ${size(disk.freeBytes)} free`);
   if (storage.restarts) warn(`its storage engine has been restarted ${storage.restarts} times`);
-  if (secondCopy.state === 'off') warn('no second copies of originals. Set them up with: marp files setup --copies <a folder on another disk>');
-  else if (secondCopy.state !== 'running') fail(`second copies are not being made: ${secondCopy.reason || secondCopy.state}`);
-  else {
-    ok(`second copies in ${secondCopy.folder}: ${secondCopy.files} files, ${secondCopy.waiting} waiting`);
-    if (secondCopy.sameDisk) warn('the second copies are on the same disk as the files, so one failure takes both');
-    if (secondCopy.missing || secondCopy.damaged?.length) fail(`${secondCopy.missing} files are missing and ${secondCopy.damaged.length} damaged. See the README in marp-file-server`);
+  const using = backups.filter((b) => b.kinds.length);
+  if (!using.length) warn('nothing is backed up. Choose a drive on MARP\'s admin page, under File storage');
+  for (const b of using) {
+    if (!['running', 'starting'].includes(b.state)) { fail(`not backing up to ${b.name}: ${b.reason || b.state}`); continue; }
+    ok(`backing up to ${b.name}: ${b.files} files, ${b.waiting} waiting`);
+    if (b.sameDisk) warn(`${b.name} is on the same disk as the files, so one failure takes both`);
+    if (b.missing || b.damaged.length || b.failed.files) fail(`${b.name}: ${b.missing} files are missing from the server, ${b.damaged.length} damaged, ${b.failed.files} could not be copied. MARP's admin page says more`);
   }
   for (const kind of (await ask(now, '/v1/kinds')).body.kinds) console.log(`         ${kind.name.padEnd(16)} ${String(kind.files).padStart(8)} files  ${size(kind.bytes).padStart(9)}  ${kind.keep ? 'kept for good' : kind.maxBytes ? `up to ${size(kind.maxBytes)}` : 'can be made again'}`);
   return 0;
@@ -350,7 +349,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (command === 'setup') {
     const text = { type: 'string' };
     try {
-      const { values } = parseArgs({ args: rest, options: { 'marp-url': text, host: text, port: text, cert: text, 'cert-key': text, data: text, copies: text, 'no-service': { type: 'boolean' } } });
+      const { values } = parseArgs({ args: rest, options: { 'marp-url': text, host: text, port: text, cert: text, 'cert-key': text, data: text, 'no-service': { type: 'boolean' } } });
       step('File server');
       code = setup(at, values);
       // With MARP beside it this is somebody's own computer, and `marp setup` starts it.
